@@ -16,7 +16,7 @@ import { notify } from './notify';
  *  - invalidateKeys: key or keys for invalidation
  */
 export function useAppMutation(fn, options) {
-  // _navigate kept for API compatibility
+  const _navigate = useNavigate(); // kept for API compatibility
   const queryClient = options?.queryClient;
 
   return useMutation(fn, {
