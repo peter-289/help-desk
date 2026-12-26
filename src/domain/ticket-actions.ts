@@ -1,27 +1,24 @@
+import type {
+  Complexity,
+  IsoDateString,
+  Permission,
+  Principal,
+  TicketActionId,
+  UserId,
+} from './types';
 import type { TicketStatus } from './ticket-status';
-import type { Permission, Role } from './types';
-import { resolvePermissions } from './permissions';
 
-export type TicketActionId =
-  | 'claim'
-  | 'assign'
-  | 'start'
-  | 'classify'
-  | 'publish_solution'
-  | 'confirm_resolved'
-  | 'report_still_broken'
-  | 'propose_slots'
-  | 'accept_slot'
-  | 'counter_propose'
-  | 'record_outcome'
-  | 'resolve'
-  | 'reopen'
-  | 'create_follow_up'
-  | 'cancel'
-  | 'comment'
-  | 'attach'
-  | 'comment_internal'
-  | 'link';
+export interface TicketActionInput {
+  status: TicketStatus;
+  complexity: Complexity;
+  requesterId: UserId;
+  assigneeId: UserId | null;
+  resolvedAt: IsoDateString | null;
+  allowedActions?: TicketActionId[];
+  rounds?: number;
+  hasOpenProposal?: boolean;
+  scheduledStart?: IsoDateString | null;
+}
 
 export interface AvailableAction {
   id: TicketActionId;
@@ -31,39 +28,31 @@ export interface AvailableAction {
   needsReason?: boolean;
 }
 
-export interface TicketActionContext {
-  status: TicketStatus;
-  roles: Role[];
-  permissions?: Permission[];
-  isAssignee?: boolean;
-  isRequester?: boolean;
-  rounds?: number;
-  resolvedAt?: string;
-  now?: Date;
-  allowedActions?: TicketActionId[];
+const TERMINAL_STATUSES: readonly TicketStatus[] = ['closed', 'cancelled'];
+const MAX_ROUNDS = 3;
+const REOPEN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isTerminal(status: TicketStatus): boolean {
+  return TERMINAL_STATUSES.includes(status);
 }
 
-function hasPermission(permissions: Permission[], permission: Permission): boolean {
-  return permissions.includes(permission);
-}
-
-export function availableActions(context: TicketActionContext): AvailableAction[] {
-  const {
-    status,
-    roles,
-    permissions: serverPermissions,
-    isAssignee = false,
-    isRequester = false,
-    rounds = 0,
-    resolvedAt,
-    now = new Date(),
-    allowedActions,
-  } = context;
-
-  const permissions = resolvePermissions(roles, serverPermissions);
-  const isAdmin = roles.includes('admin');
-  const isStaff = roles.includes('helper') || isAdmin;
-  const terminal = status === 'closed' || status === 'cancelled';
+export function availableActions(
+  ticket: TicketActionInput,
+  principal: Principal,
+  now: Date = new Date(),
+): AvailableAction[] {
+  const { status, complexity, requesterId, assigneeId, resolvedAt, rounds = 0 } = ticket;
+  const isRequester = requesterId === principal.userId;
+  const isAssignee = assigneeId === principal.userId;
+  const isAdmin = principal.roles.includes('admin');
+  const isStaff = principal.roles.includes('helper') || isAdmin;
+  const terminal = isTerminal(status);
+  const has = (permission: Permission): boolean => principal.permissions.includes(permission);
+  const canRead =
+    (has('ticket:read:own') && isRequester) ||
+    (has('ticket:read:assigned') && isAssignee) ||
+    (has('ticket:read:unassigned') && assigneeId === null) ||
+    has('ticket:read:any');
 
   const make = (
     id: TicketActionId,
@@ -73,7 +62,7 @@ export function availableActions(context: TicketActionContext): AvailableAction[
   ): AvailableAction => ({
     id,
     enabled,
-    ...(reason ? { reason } : {}),
+    ...(!enabled && reason ? { reason } : {}),
     ...(options?.destructive ? { destructive: true } : {}),
     ...(options?.needsReason ? { needsReason: true } : {}),
   });
@@ -81,26 +70,20 @@ export function availableActions(context: TicketActionContext): AvailableAction[
   const result: AvailableAction[] = [];
 
   // claim
-  const canClaim = hasPermission(permissions, 'ticket:claim:unassigned');
-  result.push(
-    make(
-      'claim',
-      canClaim && status === 'open' && !isAssignee,
-      !canClaim
-        ? 'Requires claim permission'
-        : status !== 'open'
-          ? 'Ticket must be open'
-          : 'Ticket already assigned',
-    ),
-  );
+  const canClaim = has('ticket:claim:unassigned');
+  let claimReason: string | undefined;
+  if (!canClaim) claimReason = 'Requires claim permission';
+  else if (status !== 'open') claimReason = 'Ticket must be open';
+  else if (assigneeId !== null) claimReason = 'Ticket is already assigned';
+  result.push(make('claim', canClaim && status === 'open' && assigneeId === null, claimReason));
 
   // assign
-  const canAssign = isAdmin && hasPermission(permissions, 'ticket:assign');
+  const canAssign = isAdmin && has('ticket:assign');
   result.push(
     make(
       'assign',
       canAssign && !terminal,
-      !canAssign ? 'Admin only' : terminal ? 'Ticket is closed' : undefined,
+      !canAssign ? 'Admin permission required' : terminal ? 'Ticket is read-only' : undefined,
     ),
   );
 
@@ -110,40 +93,40 @@ export function availableActions(context: TicketActionContext): AvailableAction[
     make(
       'start',
       canStart,
-      status !== 'assigned'
-        ? 'Ticket must be assigned'
-        : !(isAssignee || isAdmin)
-          ? 'Assignee or admin only'
+      !(isAssignee || isAdmin)
+        ? 'Only the assignee or an admin can start'
+        : status !== 'assigned'
+          ? 'Ticket must be assigned'
           : undefined,
     ),
   );
 
   // classify
-  const canClassify =
-    (isAssignee || isAdmin) && ['in_progress', 'awaiting_user', 'scheduling'].includes(status);
+  const classifyStatuses: readonly TicketStatus[] = ['in_progress', 'awaiting_user', 'scheduling'];
+  const canClassify = (isAssignee || isAdmin) && classifyStatuses.includes(status);
   result.push(
     make(
       'classify',
       canClassify,
       !(isAssignee || isAdmin)
-        ? 'Assignee or admin only'
-        : !['in_progress', 'awaiting_user', 'scheduling'].includes(status)
-          ? 'Ticket status does not allow classification'
+        ? 'Only the assignee or an admin can classify'
+        : !classifyStatuses.includes(status)
+          ? 'Ticket cannot be classified in its current status'
           : undefined,
     ),
   );
 
   // publish_solution
-  const canPublish = (isAssignee || isAdmin) && status === 'in_progress';
+  let publishReason: string | undefined;
+  if (!(isAssignee || isAdmin)) publishReason = 'Only the assignee or an admin can publish a solution';
+  else if (status !== 'in_progress') publishReason = 'Ticket must be in progress';
+  else if (complexity === 'unassessed') publishReason = 'Classify as simple first';
+  else if (complexity === 'complex') publishReason = 'Complex tickets are handled with an on-site visit';
   result.push(
     make(
       'publish_solution',
-      canPublish,
-      !(isAssignee || isAdmin)
-        ? 'Assignee or admin only'
-        : status !== 'in_progress'
-          ? 'Ticket must be in progress'
-          : undefined,
+      (isAssignee || isAdmin) && status === 'in_progress' && complexity === 'simple',
+      publishReason,
     ),
   );
 
@@ -154,9 +137,9 @@ export function availableActions(context: TicketActionContext): AvailableAction[
       'confirm_resolved',
       canConfirm,
       !isRequester
-        ? 'Requester only'
+        ? 'Only the requester can confirm resolution'
         : status !== 'awaiting_user'
-          ? 'Ticket must be awaiting user'
+          ? 'Ticket must be awaiting the requester'
           : undefined,
     ),
   );
@@ -165,115 +148,103 @@ export function availableActions(context: TicketActionContext): AvailableAction[
       'report_still_broken',
       canConfirm,
       !isRequester
-        ? 'Requester only'
+        ? 'Only the requester can report that it is still broken'
         : status !== 'awaiting_user'
-          ? 'Ticket must be awaiting user'
+          ? 'Ticket must be awaiting the requester'
           : undefined,
     ),
   );
 
   // propose_slots
-  const canPropose = (isAssignee || isAdmin) && status === 'scheduling';
+  const canProposeRole = isAssignee || isAdmin;
+  const proposeAllowed = canProposeRole && status === 'scheduling' && (rounds < MAX_ROUNDS || isAdmin);
+  let proposeReason: string | undefined;
+  if (!canProposeRole) proposeReason = 'Only the assignee or an admin can propose slots';
+  else if (status !== 'scheduling') proposeReason = 'Ticket must be scheduling';
+  else if (rounds >= MAX_ROUNDS && !isAdmin)
+    proposeReason = 'Maximum 3 rounds reached; an admin must step in';
+  result.push(make('propose_slots', proposeAllowed, proposeReason));
+
+  // accept_slot
+  const acceptAllowed = isRequester && status === 'scheduling' && ticket.hasOpenProposal === true;
   result.push(
     make(
-      'propose_slots',
-      canPropose && rounds < 3,
-      !(isAssignee || isAdmin)
-        ? 'Assignee or admin only'
+      'accept_slot',
+      acceptAllowed,
+      !isRequester
+        ? 'Only the requester can accept a slot'
         : status !== 'scheduling'
           ? 'Ticket must be scheduling'
-          : rounds >= 3
-            ? 'Maximum rounds reached; admin required'
+          : !ticket.hasOpenProposal
+            ? 'There is no open proposal to accept'
             : undefined,
     ),
   );
 
-  // accept_slot
-  const canAccept = isRequester && status === 'scheduling';
-  result.push(
-    make(
-      'accept_slot',
-      canAccept,
-      !isRequester
-        ? 'Requester only'
-        : status !== 'scheduling'
-          ? 'Ticket must be scheduling'
-          : undefined,
-    ),
-  );
-
   // counter_propose
-  const canCounter = (isRequester || isAssignee || isAdmin) && status === 'scheduling';
-  result.push(
-    make(
-      'counter_propose',
-      canCounter && rounds < 3,
-      !canCounter
-        ? 'Requester, assignee or admin only'
-        : rounds >= 3
-          ? 'Maximum rounds reached; admin required'
-          : undefined,
-    ),
-  );
+  const canCounterRole = isRequester || isAssignee || isAdmin;
+  const counterAllowed =
+    canCounterRole && status === 'scheduling' && (rounds < MAX_ROUNDS || isAdmin);
+  let counterReason: string | undefined;
+  if (!canCounterRole) counterReason = 'Only the requester, assignee or admin can counter-propose';
+  else if (status !== 'scheduling') counterReason = 'Ticket must be scheduling';
+  else if (rounds >= MAX_ROUNDS && !isAdmin)
+    counterReason = 'Maximum 3 rounds reached; an admin must step in';
+  result.push(make('counter_propose', counterAllowed, counterReason));
 
   // record_outcome
-  const canRecordOutcome = (isAssignee || isAdmin) && status === 'scheduled';
-  result.push(
-    make(
-      'record_outcome',
-      canRecordOutcome,
-      !(isAssignee || isAdmin)
-        ? 'Assignee or admin only'
-        : status !== 'scheduled'
-          ? 'Ticket must be scheduled'
-          : undefined,
-    ),
-  );
+  const slotStarted = ticket.scheduledStart
+    ? new Date(ticket.scheduledStart).getTime() <= now.getTime()
+    : false;
+  const canRecordRole = isAssignee || isAdmin;
+  const recordAllowed = canRecordRole && status === 'scheduled' && slotStarted;
+  let recordReason: string | undefined;
+  if (!canRecordRole) recordReason = 'Only the assignee or an admin can record the visit outcome';
+  else if (status !== 'scheduled') recordReason = 'Ticket must be scheduled';
+  else if (!slotStarted) recordReason = 'The scheduled visit has not started yet';
+  result.push(make('record_outcome', recordAllowed, recordReason));
 
   // resolve
-  const canResolve =
-    (isAssignee || isAdmin) && ['in_progress', 'awaiting_user', 'scheduled'].includes(status);
-  result.push(
-    make(
-      'resolve',
-      canResolve,
-      !(isAssignee || isAdmin)
-        ? 'Assignee or admin only'
-        : !['in_progress', 'awaiting_user', 'scheduled'].includes(status)
-          ? 'Ticket status does not allow resolution'
-          : undefined,
-    ),
-  );
+  let resolveAllowed = false;
+  let resolveReason: string | undefined;
+  if (isAdmin) {
+    resolveAllowed = !terminal;
+    if (terminal) resolveReason = 'Ticket is read-only';
+  } else if (isAssignee) {
+    resolveAllowed = ['in_progress', 'awaiting_user', 'scheduled'].includes(status);
+    if (!resolveAllowed) resolveReason = 'Ticket cannot be resolved in its current status';
+  } else {
+    resolveReason = 'Only the assignee or an admin can resolve';
+  }
+  result.push(make('resolve', resolveAllowed, resolveReason));
 
   // reopen
-  let reopenEnabled = false;
-  let reopenReason: string | undefined = 'Requester only';
-  if (isRequester) {
-    if (status !== 'resolved') {
-      reopenReason = 'Ticket must be resolved';
-    } else if (!resolvedAt) {
-      reopenReason = 'Resolution time unknown';
+  let reopenAllowed = false;
+  let reopenReason: string | undefined;
+  if (!isRequester) {
+    reopenReason = 'Only the requester can reopen';
+  } else if (status !== 'resolved') {
+    reopenReason = 'Only resolved tickets can be reopened';
+  } else if (!resolvedAt) {
+    reopenReason = 'Resolution time is unknown';
+  } else {
+    const diff = now.getTime() - new Date(resolvedAt).getTime();
+    if (diff >= 0 && diff <= REOPEN_WINDOW_MS) {
+      reopenAllowed = true;
     } else {
-      const resolvedDate = new Date(resolvedAt);
-      const diffDays = (now.getTime() - resolvedDate.getTime()) / 86_400_000;
-      if (diffDays <= 7) {
-        reopenEnabled = true;
-        reopenReason = undefined;
-      } else {
-        reopenReason = 'Reopen window has passed; create a follow-up ticket';
-      }
+      reopenReason = 'Reopen window has passed; create a follow-up ticket';
     }
   }
-  result.push(make('reopen', reopenEnabled, reopenReason));
+  result.push(make('reopen', reopenAllowed, reopenReason));
 
   // create_follow_up
-  const canFollowUp = isRequester && ['resolved', 'closed'].includes(status);
+  const followUpAllowed = isRequester && ['resolved', 'closed'].includes(status);
   result.push(
     make(
       'create_follow_up',
-      canFollowUp,
+      followUpAllowed,
       !isRequester
-        ? 'Requester only'
+        ? 'Only the requester can create a follow-up'
         : !['resolved', 'closed'].includes(status)
           ? 'Ticket must be resolved or closed'
           : undefined,
@@ -281,70 +252,76 @@ export function availableActions(context: TicketActionContext): AvailableAction[
   );
 
   // cancel
-  const canCancelAdmin = isAdmin && hasPermission(permissions, 'ticket:cancel:any');
-  const canCancelOwner =
-    isRequester &&
-    hasPermission(permissions, 'ticket:cancel:own') &&
-    !['resolved', 'closed', 'cancelled'].includes(status);
+  const cancelAdmin = isAdmin && has('ticket:cancel:any') && !terminal;
+  const cancelOwner =
+    isRequester && has('ticket:cancel:own') && !terminal && status !== 'resolved';
+  let cancelReason: string | undefined;
+  if (terminal) cancelReason = 'Ticket is read-only';
+  else if (!cancelAdmin && !cancelOwner) {
+    cancelReason = isRequester
+      ? 'Ticket can only be cancelled before resolution'
+      : 'You cannot cancel this ticket';
+  }
   result.push(
-    make(
-      'cancel',
-      (canCancelAdmin || canCancelOwner) && !terminal,
-      terminal
-        ? 'Terminal tickets cannot be cancelled'
-        : !(canCancelAdmin || canCancelOwner)
-          ? 'Not allowed to cancel this ticket'
-          : undefined,
-      { destructive: true, needsReason: true },
-    ),
+    make('cancel', cancelAdmin || cancelOwner, cancelReason, {
+      destructive: true,
+      needsReason: true,
+    }),
   );
 
-  // comment / attach / comment_internal / link
-  const canComment =
-    !terminal &&
-    (hasPermission(permissions, 'ticket:comment:own') ||
-      hasPermission(permissions, 'ticket:comment:assigned') ||
-      hasPermission(permissions, 'ticket:comment:any'));
+  // comment / attach
+  const canInteract = canRead && !terminal;
   result.push(
     make(
       'comment',
-      canComment,
-      !canComment ? 'Not allowed to comment' : terminal ? 'Ticket is closed' : undefined,
+      canInteract,
+      !canRead ? 'You do not have access to this ticket' : terminal ? 'Ticket is read-only' : undefined,
     ),
   );
   result.push(
     make(
       'attach',
-      canComment,
-      !canComment ? 'Not allowed to attach files' : terminal ? 'Ticket is closed' : undefined,
+      canInteract,
+      !canRead ? 'You do not have access to this ticket' : terminal ? 'Ticket is read-only' : undefined,
     ),
   );
+
+  // comment_internal
+  const canInternal = canRead && isStaff && !terminal;
   result.push(
     make(
       'comment_internal',
-      !terminal && (isStaff || isAdmin),
-      !(isStaff || isAdmin) ? 'Staff only' : terminal ? 'Ticket is closed' : undefined,
+      canInternal,
+      !isStaff
+        ? 'Only staff can add internal notes'
+        : !canRead
+          ? 'You do not have access to this ticket'
+          : terminal
+            ? 'Ticket is read-only'
+            : undefined,
     ),
   );
+
+  // link
   result.push(
     make(
       'link',
       (isAssignee || isAdmin) && !terminal,
       !(isAssignee || isAdmin)
-        ? 'Assignee or admin only'
+        ? 'Only the assignee or an admin can link tickets'
         : terminal
-          ? 'Ticket is closed'
+          ? 'Ticket is read-only'
           : undefined,
     ),
   );
 
-  if (allowedActions && allowedActions.length > 0) {
-    const allowed = new Set(allowedActions);
-    return result.map((action) => ({
-      ...action,
-      enabled: allowed.has(action.id),
-      ...(allowed.has(action.id) ? {} : { reason: action.reason ?? 'Not allowed by server' }),
-    }));
+  if (ticket.allowedActions !== undefined) {
+    const allowed = new Set(ticket.allowedActions);
+    return result.map((action) => {
+      if (!action.enabled) return action;
+      if (allowed.has(action.id)) return action;
+      return { ...action, enabled: false, reason: 'Not allowed by the server' };
+    });
   }
 
   return result;

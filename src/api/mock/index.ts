@@ -10,9 +10,14 @@ export function createMockApi(_options: MockApiOptions): HelpdeskApi {
 
   const principal: Principal = {
     userId: 'user-1' as Principal['userId'],
+    email: 'demo@demo.example',
+    displayName: 'Demo User',
     roles: ['requester'],
     permissions: ['ticket:create'],
+    mfaEnabled: false,
     mfaVerifiedAt: null,
+    emailVerified: true,
+    timezone: 'Africa/Nairobi',
   };
 
   return {

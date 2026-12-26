@@ -41,6 +41,8 @@ export const PERMISSION_CATALOGUE = [
   'session:revoke:any',
 ] as const satisfies readonly Permission[];
 
+export type CataloguePermission = (typeof PERMISSION_CATALOGUE)[number];
+
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   requester: [
     'ticket:create',
@@ -90,8 +92,11 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   ],
 };
 
-export function resolvePermissions(roles: Role[], serverPermissions?: Permission[]): Permission[] {
-  if (serverPermissions && serverPermissions.length > 0) {
+export function resolvePermissions(
+  roles: Role[],
+  serverPermissions?: Permission[],
+): Permission[] {
+  if (serverPermissions !== undefined) {
     return Array.from(new Set(serverPermissions));
   }
   const result = new Set<Permission>();
@@ -101,4 +106,8 @@ export function resolvePermissions(roles: Role[], serverPermissions?: Permission
     }
   }
   return Array.from(result);
+}
+
+export function hasPermission(permissions: readonly Permission[], permission: Permission): boolean {
+  return permissions.includes(permission);
 }
