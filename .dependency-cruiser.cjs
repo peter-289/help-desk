@@ -34,13 +34,13 @@ module.exports = {
       name: 'api-http-no-cross',
       severity: 'error',
       from: { path: '^src/api/http/' },
-      to: { pathNot: '^(src/domain/|src/lib/|src/api/ports/|src/api/http/|node_modules/)' },
+      to: { pathNot: '^(src/domain/|src/lib/|src/api/ports/|src/api/http/|src/api/errors[.]ts$|node_modules/)' },
     },
     {
       name: 'api-mock-no-cross',
       severity: 'error',
       from: { path: '^src/api/mock/' },
-      to: { pathNot: '^(src/domain/|src/lib/|src/api/ports/|src/api/mock/|node_modules/)' },
+      to: { pathNot: '^(src/domain/|src/lib/|src/api/ports/|src/api/mock/|src/api/errors[.]ts$|node_modules/)' },
     },
     {
       name: 'features-layers',

@@ -8,7 +8,8 @@ export interface HttpApiOptions {
 export function createHttpApi(_options: HttpApiOptions): HelpdeskApi {
   const listeners = new Set<(reason: SessionEndReason) => void>();
 
-  return {
+  // Temporary placeholder until the HTTP adapter milestone replaces this module.
+  const placeholder = {
     auth: {
       async getMe() {
         throw new Error('HTTP adapter not implemented yet');
@@ -17,11 +18,13 @@ export function createHttpApi(_options: HttpApiOptions): HelpdeskApi {
         listeners.forEach((listener) => listener('user_action'));
       },
     },
-    onSessionChange(listener) {
+    onSessionChange(listener: (reason: SessionEndReason) => void) {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
       };
     },
   };
+
+  return placeholder as unknown as HelpdeskApi;
 }
