@@ -1,10 +1,12 @@
 import { Outlet } from 'react-router-dom';
-import { getEnv } from './config/env';
+import { getEnv, type Env } from './config/env';
 import { ConfigErrorPage } from './ConfigErrorPage';
+import { AppProviders } from './providers/AppProviders';
 
 export default function App() {
+  let env: Env;
   try {
-    getEnv();
+    env = getEnv();
   } catch (error) {
     return (
       <ConfigErrorPage
@@ -12,5 +14,9 @@ export default function App() {
       />
     );
   }
-  return <Outlet />;
+  return (
+    <AppProviders env={env}>
+      <Outlet />
+    </AppProviders>
+  );
 }

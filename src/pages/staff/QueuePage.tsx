@@ -1,8 +1,10 @@
 export default function QueuePage() {
   return (
-    <main className="mx-auto max-w-5xl p-6">
-      <h1 className="text-2xl font-semibold text-primary">Queue</h1>
-      <p className="mt-2 text-secondary">Unassigned and assigned tickets.</p>
-    </main>
+    <section aria-labelledby="queue-title" className="mx-auto max-w-5xl space-y-2">
+      <h1 id="queue-title" className="text-2xl font-semibold text-primary">
+        Queue
+      </h1>
+      <p className="text-sm text-secondary">Unassigned and assigned tickets.</p>
+    </section>
   );
 }

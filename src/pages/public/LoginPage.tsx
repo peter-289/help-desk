@@ -1,8 +1,5 @@
+import { LoginForm } from '../../features/auth';
+
 export default function LoginPage() {
-  return (
-    <main className="mx-auto max-w-md p-6">
-      <h1 className="text-2xl font-semibold text-primary">Sign in</h1>
-      <p className="mt-2 text-secondary">Use your HelpDesk account.</p>
-    </main>
-  );
+  return <LoginForm />;
 }

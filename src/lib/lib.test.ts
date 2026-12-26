@@ -94,7 +94,9 @@ describe('url helpers', () => {
     expect(isSafeRelativePath('/tickets?status=open#top')).toBe(true);
     expect(isSafeRelativePath('https://evil.example')).toBe(false);
     expect(isSafeRelativePath('//evil.example')).toBe(false);
-    expect(isSafeRelativePath('/\\evil')).toBe(true);
+    expect(isSafeRelativePath('/\\evil')).toBe(false);
+    expect(isSafeRelativePath('/%2f%2fevil')).toBe(false);
+    expect(isSafeRelativePath('/tickets\n')).toBe(false);
     expect(isSafeRelativePath('javascript:alert(1)')).toBe(false);
     expect(isSafeRelativePath('/x://y')).toBe(false);
   });

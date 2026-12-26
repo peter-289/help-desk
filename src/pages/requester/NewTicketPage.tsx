@@ -1,8 +1,10 @@
 export default function NewTicketPage() {
   return (
-    <main className="mx-auto max-w-3xl p-6">
-      <h1 className="text-2xl font-semibold text-primary">New ticket</h1>
-      <p className="mt-2 text-secondary">Create a new support ticket.</p>
-    </main>
+    <section aria-labelledby="new-ticket-title" className="mx-auto max-w-3xl space-y-2">
+      <h1 id="new-ticket-title" className="text-2xl font-semibold text-primary">
+        New ticket
+      </h1>
+      <p className="text-sm text-secondary">Create a new support ticket.</p>
+    </section>
   );
 }

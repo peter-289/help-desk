@@ -1,0 +1,45 @@
+export const demoCopy = {
+  title: 'Demo landing',
+  description:
+    'Explore HelpDesk from any role. Pick a persona to sign in instantly, or open the guided stories.',
+  quickHeading: 'Persona quick sign-in',
+  deepLinkSigningIn: 'Signing you in…',
+  unavailable: 'Demo tools are unavailable in this build because the demo API is not active.',
+  signInError: 'Could not start the demo session. Try again.',
+  personas: {
+    requester: {
+      label: 'Requester',
+      name: 'Wanjiru Mwangi',
+      email: 'wanjiru.mwangi@demo.example',
+      description: 'Raise tickets, follow progress, approve solutions and book visits.',
+      button: 'Sign in as Requester',
+    },
+    helper: {
+      label: 'Helper',
+      name: 'Kevin Kiptoo',
+      email: 'kevin.kiptoo@demo.example',
+      description: 'Claim tickets from the queue, classify them and publish solutions.',
+      button: 'Sign in as Helper',
+    },
+    admin: {
+      label: 'Admin',
+      name: 'Faith Wambui',
+      email: 'faith.wambui@demo.example',
+      description: 'Monitor metrics, manage users and categories, and review the audit trail.',
+      button: 'Sign in as Admin',
+    },
+  },
+  actionsHeading: 'Demo data and scenarios',
+  resetDescription: 'Restore the seeded people, tickets, appointments and audit history.',
+  resetButton: 'Reset demo data',
+  resetDone: 'Demo data was reset.',
+  expireButton: 'Simulate session expiry',
+  expireDescription: 'End the current session as if it expired, so you can test the return-to-login flow.',
+  expireDone: 'Session ended.',
+  storiesLink: 'Browse demo stories',
+  storiesTitle: 'Demo stories',
+  storiesDescription:
+    'Guided stories for every persona will walk through the workflows in this prototype.',
+  backToDemo: 'Back to demo landing',
+  invalidPersona: 'Unknown demo persona. Choose requester, helper or admin.',
+} as const;
