@@ -1,0 +1,15 @@
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+[data-density='comfortable'] {
+  --density-scale: 1.25;
+}
+
+[data-density='compact'] {
+  --density-scale: 0.9;
+}
