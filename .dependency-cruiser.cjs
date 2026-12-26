@@ -67,5 +67,9 @@ module.exports = {
   options: {
     doNotFollow: 'node_modules',
     tsConfig: { fileName: 'tsconfig.json' },
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['node', 'import', 'require', 'default'],
+    },
   },
 };
