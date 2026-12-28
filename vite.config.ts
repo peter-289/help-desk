@@ -15,6 +15,9 @@ export default defineConfig({
     port: 3000,
     open: true,
   },
+  preview: {
+    allowedHosts: ['help-desk-3iy7.onrender.com'],
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
