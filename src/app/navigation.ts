@@ -109,10 +109,7 @@ export function primaryRole(roles: readonly Role[]): Role {
   return 'requester';
 }
 
-function allowsPermission(
-  permissions: readonly Permission[],
-  item: NavItem,
-): boolean {
+function allowsPermission(permissions: readonly Permission[], item: NavItem): boolean {
   if (item.permission && !hasPermission(permissions, item.permission)) {
     return false;
   }
@@ -131,16 +128,18 @@ export function getNavItems(
   flags: FeatureFlags,
 ): NavItem[] {
   const role = primaryRole(principal.roles);
-  return navItems.filter((item) => {
-    if (!item.roles.includes(role)) {
-      return false;
-    }
-    if (!allowsPermission(principal.permissions, item)) {
-      return false;
-    }
-    if (item.feature && !flags[item.feature]) {
-      return false;
-    }
-    return true;
-  });
+  return navItems
+    .filter((item) => {
+      if (!item.roles.includes(role)) {
+        return false;
+      }
+      if (!allowsPermission(principal.permissions, item)) {
+        return false;
+      }
+      if (item.feature && !flags[item.feature]) {
+        return false;
+      }
+      return true;
+    })
+    .sort((left, right) => Number(Boolean(right.primary)) - Number(Boolean(left.primary)));
 }

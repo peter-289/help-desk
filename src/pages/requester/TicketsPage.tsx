@@ -1,3 +1,5 @@
+import { Button } from '../../ui';
+
 export default function TicketsPage() {
   return (
     <section aria-labelledby="tickets-title" className="mx-auto max-w-5xl space-y-2">

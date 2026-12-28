@@ -132,13 +132,6 @@ export const authCopy = {
     alreadySignedInDescription: 'There is no verification step waiting for you.',
     goToApp: 'Go to HelpDesk',
   },
-  demoSwitcher: {
-    label: 'Demo persona',
-    requester: 'Requester',
-    helper: 'Helper',
-    admin: 'Admin',
-    switchError: 'Could not switch demo persona. Try again.',
-  },
   password: {
     strengthLabel: 'Password strength',
     strengthLevels: ['Very weak', 'Weak', 'Fair', 'Good', 'Strong'] as const,

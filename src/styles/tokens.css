@@ -26,6 +26,7 @@
   --color-border-default: #cbd5e1;
   --color-border-strong: #94a3b8;
   --color-ring-focus: #0066ff;
+  --color-scrim: rgb(15 23 42 / 0.4);
 
   --status-neutral-bg: #f1f5f9;
   --status-neutral-fg: #334155;
@@ -70,12 +71,26 @@
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 24px 48px -12px rgb(15 23 42 / 0.25);
 
+  --duration-120: 120ms;
   --duration-150: 150ms;
+  --duration-200: 200ms;
+  --duration-280: 280ms;
   --duration-300: 300ms;
 
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0, 1);
+  --ease-accelerate: cubic-bezier(0.3, 0, 1, 1);
+
+  --header-height: 56px;
+  --drawer-width: 280px;
+
+  --z-header: 30;
+  --z-scrim: 40;
+  --z-drawer: 50;
+  --z-popover: 60;
 
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', monospace;
@@ -96,6 +111,7 @@
   --color-border-default: #475569;
   --color-border-strong: #64748b;
   --color-ring-focus: #60a5fa;
+  --color-scrim: rgb(2 6 23 / 0.6);
 
   --status-neutral-bg: #334155;
   --status-neutral-fg: #e2e8f0;

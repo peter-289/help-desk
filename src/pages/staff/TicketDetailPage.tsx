@@ -1,5 +1,4 @@
 import { useParams } from 'react-router-dom';
-import { useAuth } from '../../features/auth';
 
 export default function TicketDetailPage() {
   const { ticketId } = useParams();

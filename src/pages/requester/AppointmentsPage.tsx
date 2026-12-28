@@ -1,3 +1,5 @@
+import { Button } from '../../ui';
+
 export default function AppointmentsPage() {
   return (
     <section aria-labelledby="appointments-title" className="mx-auto max-w-5xl space-y-2">

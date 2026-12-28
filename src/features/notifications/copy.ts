@@ -1,0 +1,15 @@
+export const notificationsCopy = {
+  triggerLabel: (unread: number) => `Notifications, ${unread} unread`,
+  heading: 'Notifications',
+  markAllRead: 'Mark all as read',
+  markAllPending: 'Marking…',
+  markAllError: 'Could not mark notifications as read. Try again.',
+  markReadError: 'Could not mark the notification as read. Try again.',
+  loading: 'Loading notifications…',
+  loadError: 'Could not load notifications.',
+  retry: 'Retry',
+  empty: 'No notifications yet.',
+  allCaughtUp: 'You are all caught up.',
+  unread: 'Unread',
+  viewAll: 'View all notifications',
+} as const;

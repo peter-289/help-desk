@@ -1,27 +1,35 @@
-/**
- * QueryBoundary - renders based on TanStack Query state.
- * Props: query result, loading, empty, error render slots, isEmpty predicate.
- *
- * Usage:
- * const { data, error, isLoading } = useQuery(...);
- * <QueryBoundary
- *   data={data}
- *   error={error}
- *   isLoading={isLoading}
- *   loading={function () { return React.createElement('div'); }}
- *   empty={function () { return React.createElement('div'); }}
- *   error={function () { return React.createElement('div'); }}
- * />
- */
-export function QueryBoundary(_data, _error, _isLoading, _children, _loading, _empty, _isEmpty) {
-  if (_isLoading) {
-    return _loading ?? null;
+import type { ReactNode } from 'react';
+
+export interface QueryBoundaryProps<T> {
+  data: T | undefined;
+  error?: unknown;
+  isLoading: boolean;
+  isEmpty?: (data: T) => boolean;
+  loading?: ReactNode;
+  empty?: ReactNode;
+  errorSlot?: ReactNode;
+  children: ReactNode | ((data: T) => ReactNode);
+}
+
+/** Renders loading, empty, error or data slots for a query result. */
+export function QueryBoundary<T>({
+  data,
+  error,
+  isLoading,
+  isEmpty,
+  loading,
+  empty,
+  errorSlot,
+  children,
+}: QueryBoundaryProps<T>) {
+  if (isLoading) {
+    return loading ?? null;
   }
-  if (_data === undefined || _data === null) {
-    return _empty ?? null;
+  if (error) {
+    return errorSlot ?? null;
   }
-  if (_isEmpty && _isEmpty(_data)) {
-    return _empty ?? null;
+  if (data === undefined || data === null || isEmpty?.(data)) {
+    return empty ?? null;
   }
-  return _children ?? _data;
+  return typeof children === 'function' ? children(data) : children;
 }

@@ -21,7 +21,7 @@ export default function PublicLayout() {
     <div className="flex min-h-screen flex-col bg-canvas text-primary">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:border focus:border-brand-border focus:bg-brand-bg focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-brand-fg"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[var(--z-popover)] focus:rounded-md focus:border focus:border-brand-border focus:bg-brand-bg focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-brand-fg"
       >
         Skip to main content
       </a>
